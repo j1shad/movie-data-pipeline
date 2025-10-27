@@ -238,3 +238,93 @@ def save_processed_data(df: pd.DataFrame, csv_path: str, json_path: str) -> None
         logger.info(f"Saved processed data to {csv_path} and {json_path}")
     except Exception as e:
         logger.error(f"Failed to save processed data: {e}")
+
+def calculate_kpis(df: pd.DataFrame) -> Dict[str, pd.DataFrame]:
+    """Calculates key performance indicators (KPIs) for movie analysis per project instructions."""
+    logger.info("Calculating KPIs")
+    kpis = {}
+    try:
+        kpis['top_10_revenue'] = df[['title', 'revenue_musd']].nlargest(10, 'revenue_musd').pipe(
+            lambda x: setattr(x, 'commentary', "Identifies the highest-grossing movies, indicating market success and audience reach.") or x
+        )
+    except Exception as e:
+        logger.error(f"Failed to calculate top_10_revenue: {e}")
+        kpis['top_10_revenue'] = pd.DataFrame()
+    try:
+        kpis['top_10_budget'] = df[['title', 'budget_musd']].nlargest(10, 'budget_musd').pipe(
+            lambda x: setattr(x, 'commentary', "Highlights movies with the largest production investments, reflecting studio confidence.") or x
+        )
+    except Exception as e:
+        logger.error(f"Failed to calculate top_10_budget: {e}")
+        kpis['top_10_budget'] = pd.DataFrame()
+    try:
+        kpis['top_10_profit'] = df[['title', 'revenue_musd', 'budget_musd']].assign(profit=lambda x: x['revenue_musd'] - x['budget_musd']).nlargest(10, 'profit')[['title', 'profit']].pipe(
+            lambda x: setattr(x, 'commentary', "Shows movies with the highest profit margins, balancing revenue against costs.") or x
+        )
+    except Exception as e:
+        logger.error(f"Failed to calculate top_10_profit: {e}")
+        kpis['top_10_profit'] = pd.DataFrame()
+    try:
+        kpis['bottom_10_profit'] = df[['title', 'revenue_musd', 'budget_musd']].assign(profit=lambda x: x['revenue_musd'] - x['budget_musd']).nsmallest(10, 'profit')[['title', 'profit']].pipe(
+            lambda x: setattr(x, 'commentary', "Identifies underperforming movies, useful for understanding financial risks.") or x
+        )
+    except Exception as e:
+        logger.error(f"Failed to calculate bottom_10_profit: {e}")
+        kpis['bottom_10_profit'] = pd.DataFrame()
+    try:
+        kpis['top_10_roi'] = df[df['budget_musd'] >= 10][['title', 'revenue_musd', 'budget_musd']].assign(ROI=lambda x: x['revenue_musd'] / x['budget_musd']).nlargest(10, 'ROI')[['title', 'ROI']].pipe(
+            lambda x: setattr(x, 'commentary', "Measures efficiency of investment for high-budget films, highlighting cost-effective successes.") or x
+        )
+    except Exception as e:
+        logger.error(f"Failed to calculate top_10_roi: {e}")
+        kpis['top_10_roi'] = pd.DataFrame()
+    try:
+        kpis['bottom_10_roi'] = df[df['budget_musd'] >= 10][['title', 'revenue_musd', 'budget_musd']].assign(ROI=lambda x: x['revenue_musd'] / x['budget_musd']).nsmallest(10, 'ROI')[['title', 'ROI']].pipe(
+            lambda x: setattr(x, 'commentary', "Identifies least efficient high-budget films, indicating financial underperformance.") or x
+        )
+    except Exception as e:
+        logger.error(f"Failed to calculate bottom_10_roi: {e}")
+        kpis['bottom_10_roi'] = pd.DataFrame()
+    try:
+        kpis['most_voted'] = df[['title', 'vote_count']][df['vote_count'] == df['vote_count'].max()].pipe(
+            lambda x: setattr(x, 'commentary', "Indicates the movie with the highest audience engagement via votes.") or x
+        )
+    except Exception as e:
+        logger.error(f"Failed to calculate most_voted: {e}")
+        kpis['most_voted'] = pd.DataFrame()
+    try:
+        kpis['highest_rated'] = df[df['vote_count'] >= 10][['title', 'vote_average']].nlargest(10, 'vote_average').pipe(
+            lambda x: setattr(x, 'commentary', "Shows top-rated movies with sufficient votes, reflecting critical acclaim.") or x
+        )
+    except Exception as e:
+        logger.error(f"Failed to calculate highest_rated: {e}")
+        kpis['highest_rated'] = pd.DataFrame()
+    try:
+        kpis['lowest_rated'] = df[df['vote_count'] >= 10][['title', 'vote_average']].nsmallest(10, 'vote_average').pipe(
+            lambda x: setattr(x, 'commentary', "Identifies poorly rated movies with sufficient votes, indicating critical failure.") or x
+        )
+    except Exception as e:
+        logger.error(f"Failed to calculate lowest_rated: {e}")
+        kpis['lowest_rated'] = pd.DataFrame()
+    try:
+        kpis['most_popular'] = df[['title', 'popularity']].nlargest(10, 'popularity').pipe(
+            lambda x: setattr(x, 'commentary', "Highlights movies with the highest popularity scores, reflecting audience interest.") or x
+        )
+    except Exception as e:
+        logger.error(f"Failed to calculate most_popular: {e}")
+        kpis['most_popular'] = pd.DataFrame()
+    try:
+        kpis['uma_tarantino'] = df[df['cast'].str.contains('Uma Thurman', na=False) & df['director'].str.contains('Quentin Tarantino', na=False)][['title', 'director', 'runtime']].sort_values('runtime').pipe(
+            lambda x: setattr(x, 'commentary', "Finds collaborations between Uma Thurman and Quentin Tarantino, sorted by runtime.") or x
+        )
+    except Exception as e:
+        logger.error(f"Failed to calculate uma_tarantino: {e}")
+        kpis['uma_tarantino'] = pd.DataFrame()
+    try:
+        kpis['sci_fi_bruce'] = df[df['genres'].str.contains('Science Fiction', na=False) & df['genres'].str.contains('Action', na=False) & df['cast'].str.contains('Bruce Willis', na=False)][['title', 'vote_average']].nlargest(5, 'vote_average').pipe(
+            lambda x: setattr(x, 'commentary', "Identifies top-rated Sci-Fi Action movies starring Bruce Willis.") or x
+        )
+    except Exception as e:
+        logger.error(f"Failed to calculate sci_fi_bruce: {e}")
+        kpis['sci_fi_bruce'] = pd.DataFrame()
+    return kpis
