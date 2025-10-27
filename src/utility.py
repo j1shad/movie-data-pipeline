@@ -82,3 +82,93 @@ def load_data(csv_path: str, json_path: str) -> Optional[pd.DataFrame]:
     except Exception as e:
         logger.error(f"Failed to load CSV data: {e}")
         return None
+    
+def process_column(df: pd.DataFrame, column: str, extract_fn: callable, output_column: Optional[str] = None,
+                  inplace: bool = False) -> pd.DataFrame:
+    """Processes a DataFrame column using a provided extraction function."""
+    if column not in df.columns:
+        logger.warning(f"Column '{column}' not found in DataFrame")
+        return df
+    try:
+        new_column = output_column or column
+        result = df[column].apply(extract_fn)
+        if inplace:
+            df[new_column] = result
+            return df
+        else:
+            return df.copy().assign(**{new_column: result})
+    except Exception as e:
+        logger.error(f"Failed to process column '{column}': {e}")
+        return df
+
+def extract_genres(genre_list: Any) -> str:
+    """Extracts genre names and joins with '|'."""
+    try:
+        return "|".join(genre['name'] for genre in (genre_list or []) if isinstance(genre, dict) and 'name' in genre) if isinstance(genre_list, list) else ""
+    except Exception as e:
+        logger.warning(f"Failed to extract genres: {e}")
+        return ""
+
+def extract_languages(lang_list: Any) -> str:
+    """Extracts language English names and joins with '|'."""
+    try:
+        return "|".join(lang['english_name'] for lang in (lang_list or []) if isinstance(lang, dict) and 'english_name' in lang) if isinstance(lang_list, list) else ""
+    except Exception as e:
+        logger.warning(f"Failed to extract languages: {e}")
+        return ""
+
+def extract_production_companies(comp_list: Any) -> str:
+    """Extracts production company names and joins with '|'."""
+    try:
+        return "|".join(comp['name'] for comp in (comp_list or []) if isinstance(comp, dict) and 'name' in comp) if isinstance(comp_list, list) else ""
+    except Exception as e:
+        logger.warning(f"Failed to extract production companies: {e}")
+        return ""
+
+def extract_production_countries(country_list: Any) -> str:
+    """Extracts production country names and joins with '|'."""
+    try:
+        return "|".join(country['name'] for country in (country_list or []) if isinstance(country, dict) and 'name' in country) if isinstance(country_list, list) else ""
+    except Exception as e:
+        logger.warning(f"Failed to extract production countries: {e}")
+        return ""
+
+def extract_directors(crew_list: Any) -> str:
+    """Extracts director names and joins with '|'."""
+    try:
+        return "|".join(crew['name'] for crew in (crew_list or []) if isinstance(crew, dict) and crew.get('job') == 'Director') if isinstance(crew_list, list) else ""
+    except Exception as e:
+        logger.warning(f"Failed to extract directors: {e}")
+        return ""
+
+def extract_cast_size(cast_list: Any) -> int:
+    """Counts unique cast member IDs."""
+    try:
+        return len({cast['id'] for cast in (cast_list or []) if isinstance(cast, dict) and 'id' in cast}) if isinstance(cast_list, list) else 0
+    except Exception as e:
+        logger.warning(f"Failed to extract cast size: {e}")
+        return 0
+
+def extract_crew_size(crew_list: Any) -> int:
+    """Counts unique crew member IDs."""
+    try:
+        return len({crew['id'] for crew in (crew_list or []) if isinstance(crew, dict) and 'id' in crew}) if isinstance(crew_list, list) else 0
+    except Exception as e:
+        logger.warning(f"Failed to extract crew size: {e}")
+        return 0
+
+def extract_cast(cast_list: Any) -> str:
+    """Extracts cast member names and joins with '|'."""
+    try:
+        return "|".join(cast['original_name'] for cast in (cast_list or []) if isinstance(cast, dict) and 'original_name' in cast) if isinstance(cast_list, list) else ""
+    except Exception as e:
+        logger.warning(f"Failed to extract cast: {e}")
+        return ""
+
+def convert_to_musd(value: float) -> float:
+    """Converts a value to millions USD, rounded appropriately."""
+    try:
+        return round(value / 1_000_000, 2) if pd.notna(value) else np.nan
+    except (TypeError, ValueError) as e:
+        logger.warning(f"Failed to convert value to MUSD: {e}")
+        return np.nan
