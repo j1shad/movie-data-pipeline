@@ -366,3 +366,120 @@ def analyze_directors(df: pd.DataFrame) -> pd.DataFrame:
     except Exception as e:
         logger.error(f"Failed to analyze directors: {e}")
         return pd.DataFrame()
+    
+def plot_visualizations(df: pd.DataFrame) -> None:
+    """Generates visualizations for data analysis."""
+    logger.info("Generating visualizations")
+    plots_dir = os.path.join(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')), 'data', 'plots')
+    try:
+        os.makedirs(plots_dir, exist_ok=True)
+    except OSError as e:
+        logger.error(f"Failed to create plots directory: {e}")
+        return
+    try:
+        df = df.assign(release_date=lambda x: pd.to_datetime(x['release_date'], errors='coerce'),
+                       release_year=lambda x: x['release_date'].dt.year.astype('Int64'))
+    except Exception as e:
+        logger.error(f"Failed to preprocess DataFrame for plotting: {e}")
+        return
+
+    # Revenue vs Budget
+    try:
+        plt.figure(figsize=(10, 6))
+        sns.scatterplot(data=df, x='budget_musd', y='revenue_musd', alpha=0.5)
+        plt.plot([0, df['budget_musd'].max()], [0, df['budget_musd'].max()], 'r--', label='Break-even')
+        plt.title('Revenue vs. Budget')
+        plt.xlabel('Budget (MUSD)')
+        plt.ylabel('Revenue (MUSD)')
+        plt.legend()
+        plt.grid(True)
+        plt.tight_layout()
+        plt.savefig(os.path.join(plots_dir, 'revenue_vs_budget.png'))
+        plt.close()
+        logger.info(f"Saved Revenue vs Budget plot to {os.path.join(plots_dir, 'revenue_vs_budget.png')}")
+        logger.info("Commentary: This scatter plot shows the relationship between movie budgets and revenues, with the break-even line indicating where revenue equals budget. Points above the line represent profitable movies.")
+    except Exception as e:
+        logger.error(f"Failed to generate Revenue vs Budget plot: {e}")
+        plt.close()
+
+    # ROI by Genre
+    try:
+        df_roi = df[df['budget_musd'] > 0.1].assign(ROI=lambda y: y['revenue_musd'] / y['budget_musd'])[['genres', 'ROI']]
+        df_roi = df_roi.dropna().assign(genres=lambda y: y['genres'].str.split('|')).explode('genres')
+        if df_roi.empty:
+            logger.warning("No data available for ROI by Genre plot after filtering.")
+            plt.close()
+            return
+        median_roi = df_roi.groupby('genres')['ROI'].median().sort_values(ascending=False).head(15)
+        if median_roi.empty:
+            logger.warning("No genres with sufficient data for ROI by Genre plot.")
+            plt.close()
+            return
+        plt.figure(figsize=(10, 8))
+        median_roi.plot(kind='barh')
+        plt.title('Median ROI by Genre (Top 15)')
+        plt.xlabel('Median ROI')
+        plt.ylabel('Genre')
+        plt.gca().invert_yaxis()
+        plt.tight_layout()
+        plt.savefig(os.path.join(plots_dir, 'roi_by_genre.png'))
+        plt.close()
+        logger.info(f"Saved ROI by Genre plot to {os.path.join(plots_dir, 'roi_by_genre.png')}")
+        logger.info("Commentary: This bar plot displays the median ROI for the top 15 genres, highlighting which genres yield the highest returns relative to their budgets.")
+    except Exception as e:
+        logger.error(f"Failed to generate ROI by Genre plot: {e}")
+        plt.close()
+
+    # Popularity vs Rating
+    try:
+        plt.figure(figsize=(10, 6))
+        sns.scatterplot(data=df, x='popularity', y='vote_average', alpha=0.5)
+        plt.title('Popularity vs. Vote Average')
+        plt.xlabel('Popularity Score')
+        plt.ylabel('Vote Average')
+        plt.grid(True)
+        plt.tight_layout()
+        plt.savefig(os.path.join(plots_dir, 'popularity_vs_rating.png'))
+        plt.close()
+        logger.info(f"Saved Popularity vs Rating plot to {os.path.join(plots_dir, 'popularity_vs_rating.png')}")
+        logger.info("Commentary: This scatter plot examines the relationship between a movie's popularity score and its average rating, indicating whether popular movies are also critically acclaimed.")
+    except Exception as e:
+        logger.error(f"Failed to generate Popularity vs Rating plot: {e}")
+        plt.close()
+
+    # Yearly Revenue Trends
+    try:
+        df_yearly = df.dropna(subset=['release_year', 'revenue_musd']).assign(release_year=lambda y: y['release_year'].astype(int))
+        yearly_revenue = df_yearly.groupby('release_year')['revenue_musd'].sum()
+        plt.figure(figsize=(12, 6))
+        yearly_revenue.plot(kind='line', marker='o')
+        plt.title('Total Box Office Revenue Over Years')
+        plt.xlabel('Release Year')
+        plt.ylabel('Total Revenue (MUSD)')
+        plt.grid(True)
+        plt.tight_layout()
+        plt.savefig(os.path.join(plots_dir, 'yearly_revenue_trends.png'))
+        plt.close()
+        logger.info(f"Saved Yearly Revenue Trends plot to {os.path.join(plots_dir, 'yearly_revenue_trends.png')}")
+        logger.info("Commentary: This line plot shows the total box office revenue over years, revealing trends in the movie industry's financial performance.")
+    except Exception as e:
+        logger.error(f"Failed to generate Yearly Revenue Trends plot: {e}")
+        plt.close()
+
+    # Franchise vs Standalone Revenue
+    try:
+        df_franchise = df.dropna(subset=['revenue_musd']).assign(is_franchise=lambda y: y['belongs_to_collection.id'].notna())
+        plt.figure(figsize=(8, 6))
+        sns.boxplot(x='is_franchise', y='revenue_musd', data=df_franchise, showfliers=False)
+        plt.title('Revenue Distribution: Franchise vs. Standalone Movies')
+        plt.xlabel('Is Part of Franchise?')
+        plt.ylabel('Revenue (MUSD)')
+        plt.xticks([0, 1], ['Standalone', 'Franchise'])
+        plt.tight_layout()
+        plt.savefig(os.path.join(plots_dir, 'franchise_vs_standalone.png'))
+        plt.close()
+        logger.info(f"Saved Franchise vs Standalone Revenue plot to {os.path.join(plots_dir, 'franchise_vs_standalone.png')}")
+        logger.info("Commentary: This box plot compares the revenue distribution of franchise movies (part of a collection) versus standalone movies, highlighting differences in financial performance.")
+    except Exception as e:
+        logger.error(f"Failed to generate Franchise vs Standalone Revenue plot: {e}")
+        plt.close()
