@@ -60,3 +60,8 @@ def main():
         if raw_df is None:
             logger.error("No existing data found. Exiting pipeline")
             return
+
+    # Step 2: Preprocess data
+    logger.info("Preprocessing data")
+    processed_df = preprocess_data(raw_df)
+    save_processed_data(processed_df, processed_csv_path, processed_json_path)
