@@ -328,3 +328,41 @@ def calculate_kpis(df: pd.DataFrame) -> Dict[str, pd.DataFrame]:
         logger.error(f"Failed to calculate sci_fi_bruce: {e}")
         kpis['sci_fi_bruce'] = pd.DataFrame()
     return kpis
+
+def analyze_franchises(df: pd.DataFrame) -> pd.DataFrame:
+    """Analyzes movie franchises based on number of movies, budget, revenue, and rating."""
+    logger.info("Analyzing franchises")
+    try:
+        franchise_df = df[df['belongs_to_collection.id'].notna()]
+        if franchise_df.empty:
+            logger.warning("No franchise data available")
+            return pd.DataFrame()
+        return (franchise_df.groupby('belongs_to_collection.name')
+                .agg(movie_count=('id', 'count'), total_budget=('budget_musd', 'sum'),
+                     mean_budget=('budget_musd', 'mean'), total_revenue=('revenue_musd', 'sum'),
+                     mean_revenue=('revenue_musd', 'mean'), mean_rating=('vote_average', 'mean'))
+                .sort_values('total_revenue', ascending=False)
+                .pipe(lambda x: setattr(x, 'commentary', "Analyzes franchise performance: movie count shows franchise size, total and mean budget/revenue indicate financial scale and success, and mean rating reflects critical reception.") or x))
+    except Exception as e:
+        logger.error(f"Failed to analyze franchises: {e}")
+        return pd.DataFrame()
+
+def analyze_directors(df: pd.DataFrame) -> pd.DataFrame:
+    """Analyzes directors by movie count, total revenue, and mean rating."""
+    logger.info("Analyzing directors")
+    try:
+        return (df[['id', 'director', 'revenue_musd', 'vote_average']]
+                .assign(**{'revenue_musd': lambda x: pd.to_numeric(x['revenue_musd'], errors='coerce'),
+                           'vote_average': lambda x: pd.to_numeric(x['vote_average'], errors='coerce')})
+                .dropna(subset=['director', 'id'])
+                .assign(director=lambda x: x['director'].str.split('|'))
+                .explode('director')
+                .assign(director=lambda x: x['director'].str.strip())
+                .query('director != ""')
+                .groupby('director')
+                .agg(movie_count=('id', 'nunique'), total_revenue=('revenue_musd', 'sum'),
+                     mean_rating=('vote_average', 'mean'))
+                .pipe(lambda x: setattr(x, 'commentary', "Provides insights into director performance: movie count reflects productivity, total revenue indicates commercial success, and mean rating shows critical reception.") or x))
+    except Exception as e:
+        logger.error(f"Failed to analyze directors: {e}")
+        return pd.DataFrame()
