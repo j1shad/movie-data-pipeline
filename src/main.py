@@ -65,3 +65,41 @@ def main():
     logger.info("Preprocessing data")
     processed_df = preprocess_data(raw_df)
     save_processed_data(processed_df, processed_csv_path, processed_json_path)
+
+    # Step 3: Calculate KPIs
+    logger.info("Calculating KPIs")
+    kpis = calculate_kpis(processed_df)
+    for kpi_name, kpi_df in kpis.items():
+        logger.info(f"\n{kpi_name.replace('_', ' ').title()}:\n{kpi_df}")
+        commentary = getattr(kpi_df, 'commentary', "No commentary available due to calculation failure.")
+        logger.info(f"Commentary: {commentary}")
+
+    # Step 4: Analyze directors
+    logger.info("Analyzing directors")
+    director_stats = analyze_directors(processed_df)
+    logger.info(f"\nDirector Statistics:\n{director_stats}")
+    director_commentary = getattr(director_stats, 'commentary', "No commentary available due to calculation failure.")
+    logger.info(f"Commentary: {director_commentary}")
+
+    # Step 5: Analyze franchises
+    logger.info("Analyzing franchises")
+    franchise_stats = analyze_franchises(processed_df)
+    logger.info(f"\nFranchise Statistics:\n{franchise_stats}")
+    if not franchise_stats.empty:
+        franchise_commentary = getattr(franchise_stats, 'commentary', "No commentary available due to calculation failure.")
+        logger.info(f"Commentary: {franchise_commentary}")
+    else:
+        logger.info("Commentary: No franchise data available to analyze.")
+
+    # Step 6: Generate visualizations
+    logger.info("Generating visualizations")
+    plot_visualizations(processed_df)
+
+    logger.info("Pipeline completed successfully")
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as e:
+        logger.error(f"Pipeline failed: {e}")
+        raise
