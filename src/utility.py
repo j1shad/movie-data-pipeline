@@ -172,3 +172,69 @@ def convert_to_musd(value: float) -> float:
     except (TypeError, ValueError) as e:
         logger.warning(f"Failed to convert value to MUSD: {e}")
         return np.nan
+
+def preprocess_data(df: pd.DataFrame) -> pd.DataFrame:
+    """Preprocesses the DataFrame by cleaning and transforming columns per project instructions."""
+    logger.info("Starting data preprocessing")
+    try:
+        # Define a function to log numeric conversions
+        def log_numeric_conversions(df, columns):
+            for col in columns:
+                if col in df.columns:
+                    logger.info(f"Converted {col} to numeric")
+            return df
+
+        return (df.pipe(lambda x: x[x['status'] == 'Released'].drop(columns=['status'], errors='ignore') if 'status' in x.columns else x)
+                .pipe(lambda x: process_column(x, 'genres', extract_genres, inplace=True))
+                .pipe(lambda x: logger.info(f"After processing genres, columns: {list(x.columns)}") or x)
+                .pipe(lambda x: process_column(x, 'spoken_languages', extract_languages, inplace=True))
+                .pipe(lambda x: logger.info(f"After processing spoken_languages, columns: {list(x.columns)}") or x)
+                .pipe(lambda x: process_column(x, 'production_companies', extract_production_companies, inplace=True))
+                .pipe(lambda x: logger.info(f"After processing production_companies, columns: {list(x.columns)}") or x)
+                .pipe(lambda x: process_column(x, 'production_countries', extract_production_countries, inplace=True))
+                .pipe(lambda x: logger.info(f"After processing production_countries, columns: {list(x.columns)}") or x)
+                .pipe(lambda x: process_column(x, 'credits.crew', extract_directors, output_column='director', inplace=True))
+                .pipe(lambda x: logger.info(f"After processing directors, columns: {list(x.columns)}") or x)
+                .pipe(lambda x: process_column(x, 'credits.cast', extract_cast_size, output_column='cast_size', inplace=True))
+                .pipe(lambda x: logger.info(f"After processing cast_size, columns: {list(x.columns)}") or x)
+                .pipe(lambda x: process_column(x, 'credits.crew', extract_crew_size, output_column='crew_size', inplace=True))
+                .pipe(lambda x: logger.info(f"After processing crew_size, columns: {list(x.columns)}") or x)
+                .pipe(lambda x: process_column(x, 'credits.cast', extract_cast, output_column='cast', inplace=True))
+                .pipe(lambda x: logger.info(f"After processing cast, columns: {list(x.columns)}") or x)
+                .pipe(lambda x: x.assign(release_date=pd.to_datetime(x['release_date'], errors='coerce')) if 'release_date' in x.columns else x)
+                .pipe(lambda x: x.assign(**{col: pd.to_numeric(x[col], errors='coerce') for col in ['budget', 'popularity', 'id'] if col in x.columns}))
+                .pipe(lambda x: log_numeric_conversions(x, ['budget', 'popularity', 'id']))
+                .pipe(lambda x: x.assign(budget_musd=x['budget'].replace(0, np.nan).apply(convert_to_musd)) if 'budget' in x.columns else x)
+                .pipe(lambda x: x.assign(revenue_musd=x['revenue'].replace(0, np.nan).apply(convert_to_musd)) if 'revenue' in x.columns else x)
+                .pipe(lambda x: x[[col for col in ['id', 'title', 'tagline', 'release_date', 'genres', 'belongs_to_collection',
+                                                   'belongs_to_collection.id', 'belongs_to_collection.name', 'original_language',
+                                                   'budget_musd', 'revenue_musd', 'production_companies', 'production_countries',
+                                                   'vote_count', 'vote_average', 'popularity', 'runtime', 'overview',
+                                                   'spoken_languages', 'poster_path', 'cast', 'cast_size', 'director', 'crew_size']
+                                  if col in x.columns]])
+                .pipe(lambda x: x.drop(columns=[col for col in ['adult', 'imdb_id', 'original_title', 'video', 'homepage']
+                                               if col in x.columns], errors='ignore'))
+                .pipe(lambda x: x.reset_index(drop=True))
+                .pipe(lambda x: logger.info("Filtered for 'Released' movies and dropped 'status' column") or x if 'status' in df.columns else x)
+                .pipe(lambda x: logger.info("Converted release_date to datetime") or x if 'release_date' in df.columns else x)
+                .pipe(lambda x: logger.info("Converted budget to MUSD and replaced 0 with NaN") or x if 'budget' in df.columns else x)
+                .pipe(lambda x: logger.info("Converted revenue to MUSD and replaced 0 with NaN") or x if 'revenue' in df.columns else x)
+                .pipe(lambda x: logger.info("Reordered columns and dropped unwanted columns") or x)
+                .pipe(lambda x: logger.info("Reset DataFrame index") or x))
+    except Exception as e:
+        logger.error(f"Failed during preprocessing: {e}")
+        return df
+
+def save_processed_data(df: pd.DataFrame, csv_path: str, json_path: str) -> None:
+    """Saves the processed DataFrame to CSV and JSON."""
+    try:
+        os.makedirs(os.path.dirname(csv_path), exist_ok=True)
+    except OSError as e:
+        logger.error(f"Failed to create directory for {csv_path}: {e}")
+        return
+    try:
+        df.to_csv(csv_path, index=False)
+        df.to_json(json_path, orient='records', indent=4)
+        logger.info(f"Saved processed data to {csv_path} and {json_path}")
+    except Exception as e:
+        logger.error(f"Failed to save processed data: {e}")
